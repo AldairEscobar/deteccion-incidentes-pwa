@@ -59,8 +59,24 @@ class GeminiViolenceVerifier(ViolenceVerifier):
                 headers={"x-goog-api-key": self._api_key},
             )
             with urllib.request.urlopen(request, timeout=10) as response:
-                return response.status == 200
-        except Exception:
+                ok = response.status == 200
+            log.warning("gemini ping %s: %s", self._model, "OK" if ok else "fallo")
+            return ok
+        except Exception as exc:
+            detail = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                try:
+                    detail = f" HTTP {exc.code}: {exc.read().decode()[:300]}"
+                except Exception:
+                    detail = f" HTTP {exc.code}"
+            else:
+                detail = f" {exc}"
+            log.warning(
+                "gemini ping %s falló: %s%s",
+                self._model,
+                type(exc).__name__,
+                detail.replace(self._api_key, "***"),
+            )
             return False
 
     def _throttle(self) -> None:
