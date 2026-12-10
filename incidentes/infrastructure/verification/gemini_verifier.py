@@ -14,6 +14,7 @@ import json
 import logging
 import threading
 import time
+import urllib.error
 import urllib.request
 
 from incidentes.domain.entities import IncidentType, Suspicion, Verdict
@@ -113,14 +114,29 @@ class GeminiViolenceVerifier(ViolenceVerifier):
                 part.get("text", "")
                 for part in body["candidates"][0]["content"]["parts"]
             )
-            return OllamaViolenceVerifier.parse_verdict(
+            verdict = OllamaViolenceVerifier.parse_verdict(
                 text, fallback_type=suspicion_type
             )
-        except Exception as exc:
             log.warning(
-                "verificador %s falló (fail-closed, sin alarma): %s",
+                "gemini respondió: violento=%s conf=%.2f tipo=%s :: %s",
+                verdict.violent,
+                verdict.confidence,
+                verdict.type,
+                str(verdict.reason)[:120],
+            )
+            return verdict
+        except Exception as exc:
+            detail = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                try:
+                    detail = f" HTTP {exc.code}: {exc.read().decode()[:200]}"
+                except Exception:
+                    detail = f" HTTP {exc.code}"
+            log.warning(
+                "verificador %s falló (fail-closed, sin alarma): %s%s",
                 self._model,
                 type(exc).__name__,
+                detail.replace(self._api_key, "***"),
             )
             return Verdict(
                 False, 0.0, IncidentType.NOTHING, f"verifier-error: {type(exc).__name__}"
