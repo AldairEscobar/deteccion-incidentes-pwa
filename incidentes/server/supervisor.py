@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -589,11 +590,22 @@ def build_use_case_factory(config: AppConfig | None = None) -> UseCaseFactory:
             violence_model_path=cfg.violence_model_path,
             mark_confirmed=False,
         )
-        verifier = OllamaViolenceVerifier(
-            model=cfg.ollama_model,
-            base_url=cfg.ollama_url,
-            timeout_sec=cfg.ollama_timeout_sec,
-        )
+        if os.environ.get("GEMINI_API_KEY"):
+            from incidentes.infrastructure.verification.gemini_verifier import (
+                GeminiViolenceVerifier,
+            )
+
+            verifier = GeminiViolenceVerifier(
+                api_key=os.environ["GEMINI_API_KEY"],
+                model=os.environ.get("INCIDENTES_GEMINI_MODEL", "gemini-3.5-flash-lite"),
+                timeout_sec=cfg.ollama_timeout_sec,
+            )
+        else:
+            verifier = OllamaViolenceVerifier(
+                model=cfg.ollama_model,
+                base_url=cfg.ollama_url,
+                timeout_sec=cfg.ollama_timeout_sec,
+            )
         return DetectIncidentsUseCase(
             suspicion_detector=detector,
             verifier=verifier,
